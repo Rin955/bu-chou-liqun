@@ -1,0 +1,46 @@
+/* ============================================================
+   全局样式 —— 深色数据大屏主题
+   设计基准 1920x1080，由 App.vue 的 scale 容器统一缩放
+   ============================================================ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #050b1a;
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  color: #c9e4ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+/* 数字用等宽感字体，KPI 更好看 */
+.num-font {
+  font-family: 'DIN Alternate', 'Bebas Neue', 'Impact', 'Arial Black', monospace;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* 细滚动条 */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(64, 158, 255, 0.4);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
