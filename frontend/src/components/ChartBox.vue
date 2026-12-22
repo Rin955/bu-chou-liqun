@@ -4,6 +4,16 @@
       <span class="title-bar" />
       <span class="title-text">{{ title }}</span>
       <span v-if="subtitle" class="title-sub">{{ subtitle }}</span>
+      <div v-if="tabs && tabs.length" class="chart-tabs">
+        <span
+          v-for="t in tabs"
+          :key="t.key"
+          class="chart-tab"
+          :class="{ active: t.key === activeTab }"
+          :style="t.key === activeTab ? { color: t.color, borderColor: t.color } : {}"
+          @click.stop="$emit('tab-change', t.key)"
+        >{{ t.label }}</span>
+      </div>
     </div>
     <div :id="canvasId" class="chart-canvas" />
     <div v-if="loading" class="chart-mask">数据加载中…</div>
@@ -34,7 +44,11 @@ export default defineComponent({
     error: { type: String, default: '' },
     mapName: { type: String, default: 'world' },
     mapData: { type: Object, default: null },
+    // 可切换标签：[{ key, label, color }]
+    tabs: { type: Array, default: null },
+    activeTab: { type: String, default: '' },
   },
+  emits: ['tab-change'],
   setup(props) {
     const uid = 'chart-' + ++seq
     const chart = shallowRef(null)
@@ -185,6 +199,32 @@ export default defineComponent({
   color: #5a9bd4;
   margin-left: auto;
   letter-spacing: 0.5px;
+}
+
+.chart-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.chart-tab {
+  font-size: 10px;
+  padding: 2px 8px;
+  color: rgba(160, 200, 240, 0.65);
+  border: 1px solid rgba(90, 140, 200, 0.35);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  letter-spacing: 0.5px;
+  user-select: none;
+}
+.chart-tab:hover {
+  color: #d8ecff;
+  border-color: rgba(160, 200, 240, 0.6);
+}
+.chart-tab.active {
+  background: rgba(77, 163, 255, 0.12);
+  font-weight: 600;
 }
 
 .chart-canvas {

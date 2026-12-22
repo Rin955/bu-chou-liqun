@@ -12,7 +12,10 @@
 ```
 .
 ├── backend/
-│   └── app.py              Flask API（数据接口 + ARIMA 预测 + 静态托管）
+│   ├── app.py              入口 + 路由注册
+│   ├── data_store.py       数据加载 + 内存索引
+│   ├── utils.py            通用工具
+│   └── services/           业务逻辑（overview / trends / tops / maps / predict）
 ├── frontend/
 │   ├── index.html
 │   ├── package.json
@@ -27,9 +30,10 @@
 │       └── utils/          charts.js / geoMap.js / theme.js 图表配置
 ├── build/
 │   ├── clean_data.py       数据清洗脚本
+│   ├── deploy_package.py   部署包一键同步脚本
 │   └── data/clean.json     清洗后的数据集（196 国 / 14112 条）
 ├── deploy/
-│   ├── app.py              线上部署版后端
+│   ├── backend/            线上部署版后端（由脚本生成，勿手改）
 │   ├── build/data/clean.json
 │   ├── static/             前端构建产物
 │   └── README.md           CentOS 服务器部署说明
@@ -84,10 +88,12 @@ npm run build      # 产物输出到 frontend/dist/
 | `/api/top/labor?year=2021` | 劳动力占比 Top10 |
 | `/api/top/aging?year=2021` | 老龄化 Top10 |
 | `/api/top/baby?year=2021` | 1 岁以下占比 Top10 |
+| `/api/top/structure?year=2021` | 人口结构占比（合并：劳动力+老龄化+婴儿） |
 | `/api/map/population?year=2021` | 世界人口分布地图数据 |
 | `/api/map/superpower?year=2021` | 超级大国（>10 亿）分布 |
 | `/api/pie/continent?year=2021` | 各大洲人口占比 |
-| `/api/forecast` | ARIMA 人口预测 |
+| `/api/histogram?year=2021` | 人口分段直方图 |
+| `/api/predict/china` | 中国 2022–2025 ARIMA 预测 |
 
 ## 四、数据来源与清洗
 
@@ -103,7 +109,13 @@ npm run build      # 产物输出到 frontend/dist/
 
 ## 五、线上部署
 
-见 [deploy/README.md](deploy/README.md)（CentOS 7.9 + systemd + Nginx 反向代理）。
+见 [deploy/README.md](deploy/README.md)（CentOS 7.9 + Flask 单进程托管）。
+
+> 关于为什么不用 Nginx 反向代理：作业场景并发极低、只有单一 Flask 服务，
+> Flask 单进程同时托管前端静态文件 + API 已足够，引入 Nginx 反而多一个组件要维护。
+> 若未来扩展为多服务或面向公网高并发，再引入 Nginx 做反向代理与负载均衡。
+
+重构改动说明见 [docs/重构交接说明.md](docs/重构交接说明.md)。
 
 ## 六、协作流程
 

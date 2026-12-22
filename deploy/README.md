@@ -4,10 +4,17 @@
 
 ```
 deploy/
-├── backend/app.py        Flask API + 静态页面托管
-├── build/data/clean.json 清洗后的数据（196 国 / 14112 条）
-└── static/               前端构建产物（HTML/CSS/JS）
+├── backend/               Flask API（模块化：app.py 入口 + services/ 业务层）
+│   ├── app.py             入口 + 路由注册
+│   ├── data_store.py      数据加载 + 内存索引
+│   ├── utils.py           通用工具
+│   └── services/          业务逻辑（trends / tops / maps / predict / overview）
+├── build/data/clean.json  清洗后的数据（196 国 / 14112 条）
+└── static/                前端构建产物（HTML/CSS/JS）
 ```
+
+> 本目录由 `build/deploy_package.py` 一键生成，**不要手工修改**。
+> 改完源码后执行 `python build/deploy_package.py` 即可重新同步。
 
 ## 二、上传到服务器
 
@@ -89,6 +96,7 @@ GET /api/top/population?year=2021   人口 Top10
 GET /api/top/labor?year=2021        劳动力占比 Top10
 GET /api/top/aging?year=2021        老龄化 Top10
 GET /api/top/baby?year=2021         1岁以下占比 Top10
+GET /api/top/structure?year=2021    人口结构占比（合并：劳动力+老龄化+婴儿）
 GET /api/map/population?year=2021   人口分布地图
 GET /api/map/superpower?year=2021   超级大国分布
 GET /api/pie/continent?year=2021    大洲占比饼图

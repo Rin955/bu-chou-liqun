@@ -35,6 +35,8 @@ export const api = {
   topLabor: (year = 2021) => http.get('/top/labor', { params: { year } }),
   topAging: (year = 2021) => http.get('/top/aging', { params: { year } }),
   topBaby: (year = 2021) => http.get('/top/baby', { params: { year } }),
+  // 合并接口：一次返回 labor / aging / baby 三组占比排行
+  topStructure: (year = 2021) => http.get('/top/structure', { params: { year } }),
 
   mapPopulation: (year = 2021) => http.get('/map/population', { params: { year } }),
   mapSuperpower: (year = 2021) => http.get('/map/superpower', { params: { year } }),

@@ -218,6 +218,24 @@ export const optTopAging = (d) => optTopRate(d, 'agingRate', '#ff9f43', '老龄�
 export const optTopBaby = (d) => optTopRate(d, 'babyRate', '#ff6b6b', '1 岁以下占比')
 
 /* ============================================================
+ * 5b. 人口结构占比（可切换：劳动力 / 老龄化 / 婴儿）
+ *     d 为后端 /api/top/structure 返回的 data，形如
+ *     { labor: [...], aging: [...], baby: [...] }
+ *     由 tabKey 决定当前显示哪一组。
+ * ============================================================ */
+const STRUCTURE_TABS = {
+  labor: { key: 'laborRate', color: '#3ba272', label: '劳动力占比' },
+  aging: { key: 'agingRate', color: '#ff9f43', label: '老龄化率' },
+  baby: { key: 'babyRate', color: '#ff6b6b', label: '1 岁以下占比' },
+}
+
+export function optStructure(d, tabKey = 'labor') {
+  if (!d) return {}
+  const conf = STRUCTURE_TABS[tabKey] || STRUCTURE_TABS.labor
+  return optTopRate(d[tabKey], conf.key, conf.color, conf.label)
+}
+
+/* ============================================================
  * 8. 世界人口分布地图
  * ============================================================ */
 export function optWorldMap(d, geoMap) {
