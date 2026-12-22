@@ -110,23 +110,36 @@
 
         <!-- ---------- 右栏 ---------- -->
         <aside class="col col-right">
-          <div class="cell" style="flex: 1.15">
+          <div class="cell" style="flex: 1.1">
             <ChartBox
               title="④ 2021 人口总数 TOP10"
-              subtitle="单位：亿"
+              subtitle="面积 = 人口（亿）"
               :option="optTopPop"
               :loading="!loaded.topPopulation"
             />
           </div>
-          <div class="cell" style="flex: 1.85">
+          <div class="cell" style="flex: 1.1">
             <ChartBox
-              title="⑤ 人口结构占比 TOP10"
-              subtitle="人口 > 50 万"
-              :option="optStructure"
+              title="⑤ 劳动力人口占比 TOP10"
+              subtitle="15-64 岁 · 越靠右占比越高"
+              :option="optTopLab"
               :loading="!loaded.structure"
-              :tabs="structureTabs"
-              :active-tab="activeStructureTab"
-              @tab-change="activeStructureTab = $event"
+            />
+          </div>
+          <div class="cell" style="flex: 1.1">
+            <ChartBox
+              title="⑥ 老龄化最严重 TOP10"
+              subtitle="65 岁以上占比 · 人口 > 50 万"
+              :option="optTopAge"
+              :loading="!loaded.structure"
+            />
+          </div>
+          <div class="cell" style="flex: 1.1">
+            <ChartBox
+              title="⑦ 1 岁以下孩子占比 TOP10"
+              subtitle="人口 > 50 万 · 颜色越亮占比越高"
+              :option="optTopBabyC"
+              :loading="!loaded.structure"
             />
           </div>
         </aside>
@@ -168,7 +181,9 @@ import {
   optContinentTrend,
   optGrowth,
   optTopPopulation,
-  optStructure as buildStructure,
+  optTopLabor,
+  optTopAging,
+  optTopBaby,
   optWorldMap,
   optPieContinent,
   optHistogram,
@@ -182,14 +197,6 @@ const worldGeo = ref(worldGeoJson)
 const ready = ref(false)
 const bootError = ref('')
 
-/* ---------- 人口结构占比图：可切换标签 ---------- */
-const structureTabs = [
-  { key: 'labor', label: '劳动力', color: '#3ba272' },
-  { key: 'aging', label: '老龄化', color: '#ff9f43' },
-  { key: 'baby', label: '婴儿', color: '#ff6b6b' },
-]
-const activeStructureTab = ref('labor')
-
 /* ---------- 状态 ----------
  * 用单个 ref 存整份数据，整体替换触发更新。
  * （dev 环境下 reactive 的深层属性赋值没有触发模板重渲染，
@@ -201,6 +208,8 @@ const EMPTY = {
   continentTrend: null,
   growth: null,
   topPopulation: null,
+  // 人口结构三组排行共用后端 /api/top/structure 聚合接口，
+  // 分别渲染为棒棒糖图 / 玫瑰图 / 热力格子。
   structure: null,
   worldMap: null,
   superpower: null,
@@ -223,7 +232,9 @@ const optWT = computed(() => optWorldTrend(state.value.worldTrend?.data))
 const optCT = computed(() => optContinentTrend(state.value.continentTrend?.data))
 const optGR = computed(() => optGrowth(state.value.growth?.data))
 const optTopPop = computed(() => optTopPopulation(state.value.topPopulation?.data))
-const optStructure = computed(() => buildStructure(state.value.structure?.data, activeStructureTab.value))
+const optTopLab = computed(() => optTopLabor(state.value.structure?.data?.labor))
+const optTopAge = computed(() => optTopAging(state.value.structure?.data?.aging))
+const optTopBabyC = computed(() => optTopBaby(state.value.structure?.data?.baby))
 const optMapPop = computed(() => optWorldMap(state.value.worldMap, toGeoName))
 const optMapSuper = computed(() => optSuperpower(state.value.superpower, toGeoName))
 const optPie = computed(() => {

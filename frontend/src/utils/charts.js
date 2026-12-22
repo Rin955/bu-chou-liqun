@@ -136,103 +136,336 @@ export function optGrowth(d) {
 }
 
 /* ============================================================
- * 4. Top10 人口（横向条形图）
+ * 右侧栏四张 Top10：不再用四张同款横向条形图，
+ * 分别换成 树图 / 棒棒糖图 / 玫瑰图 / 热力格子，
+ * 仍然保留各自的强调色（蓝 / 绿 / 橙 / 珊瑚红）与整屏主题统一。
+ * ============================================================ */
+const TOOLTIP_BASE = {
+  backgroundColor: 'rgba(8, 22, 45, 0.94)',
+  borderColor: 'rgba(77, 163, 255, 0.4)',
+  borderWidth: 1,
+  textStyle: { color: '#c9e4ff', fontSize: 12 },
+}
+
+const fixed2 = (n) => Number(n).toFixed(2)
+const TOP_N = 10
+
+/* ============================================================
+ * 4. 2021 人口总数 TOP10 —— 矩形树图（面积 = 人口规模）
  * ============================================================ */
 export function optTopPopulation(d) {
-  if (!d) return {}
-  const rows = [...d].reverse() // 横向条形图反序，最大的在最上面
+  if (!d || !d.length) return {}
+  const rows = [...d].sort((a, b) => b.population - a.population).slice(0, TOP_N)
+  const total = rows.reduce((s, r) => s + r.population, 0)
+  // 同一蓝色系随排名渐深，呼应左下角人口地图的蓝色主调
+  const blues = [
+    '#63c5ff', '#4fb6ff', '#42a6fb', '#3897ee', '#3189e1',
+    '#2c7bd2', '#276ec3', '#235fb3', '#1f52a3', '#1c4794',
+  ]
   return {
-    // right 留 64：人口值最多 "14.26亿"（6~7 字符），
-    // 原来 56 会让标签压到左侧国家名上
-    ...cartesianBase({ grid: { top: 8, right: 64, bottom: 8, left: 10 } }),
     tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-      backgroundColor: 'rgba(8, 22, 45, 0.92)',
-      borderColor: 'rgba(77, 163, 255, 0.4)',
-      textStyle: { color: '#c9e4ff', fontSize: 12 },
-      formatter: (p) => `${p[0].name}<br/>人口：<b>${p[0].value} 亿</b>`,
+      ...TOOLTIP_BASE,
+      trigger: 'item',
+      formatter: (p) => {
+        // 树图的 name 用了简称，dataIndex 在树图里未必是原始下标，优先按全名匹配
+        const row = rows.find((r) => r.name === (p.data && p.data.fullName)) || rows[p.dataIndex]
+        if (!row) return p.name
+        return (
+          `<b style="color:#fff">${row.name}</b><br/>` +
+          `人口：<b style="color:#7fc4ff">${fixed2(row.population / 1e8)} 亿</b><br/>` +
+          `占 TOP10 合计：${((row.population / total) * 100).toFixed(1)}%`
+        )
+      },
     },
-    xAxis: valueAxis({ show: false }),
-    yAxis: categoryAxis(rows.map((r) => r.name), {
-      axisLabel: { color: 'rgba(200,224,255,0.85)', fontSize: 11 },
-      axisLine: { show: false },
-    }),
     series: [
       {
-        type: 'bar',
-        data: rows.map((r) => r.population / 1e8),
-        barWidth: '55%',
-        itemStyle: { color: barGradient(true, '#4da3ff', 'rgba(26,77,143,0.35)'), borderRadius: [0, 3, 3, 0] },
+        type: 'treemap',
+        left: 0,
+        right: 0,
+        top: 0,
+        bottom: 0,
+        sort: 'desc',
+        // 默认黄金比例会在窄条里切出细长小格，标签被截断；
+        // squareRatio: 1 切出的格子更接近方形，小国也能放下「名称 + 数值」两行
+        squareRatio: 1,
+        roam: false,
+        nodeClick: false,
+        breadcrumb: { show: false },
+        itemStyle: {
+          borderColor: 'rgba(5, 11, 26, 0.92)',
+          borderWidth: 2,
+          gapWidth: 2,
+          borderRadius: 3,
+        },
         label: {
           show: true,
-          position: 'right',
-          color: '#8fc7ff',
-          fontSize: 11,
-          // 保留 2 位小数：原始值是 14.258935，直接 `${p.value}亿`
-          // 会显示成 "14.258935亿"，长到溢出画布
-          formatter: (p) => `${Number(p.value).toFixed(2)}亿`,
+          color: '#f4faff',
+          fontSize: 10.5,
+          lineHeight: 12,
+          padding: 1.5,
+          overflow: 'breakAll',
+          formatter: (p) => `${p.name}\n${fixed2(p.value)}亿`,
+          textShadowColor: 'rgba(3, 12, 30, 0.55)',
+          textShadowBlur: 4,
         },
+        data: rows.map((r, i) => {
+          const yi = Math.round((r.population / 1e8) * 100) / 100
+          const item = {
+            // 树图格子窄，「印度尼西亚」放不下通用简称「印尼」（tooltip 仍显示全名）
+            name: r.name === '印度尼西亚' ? '印尼' : r.name,
+            fullName: r.name,
+            // 树图按 value 算面积；四舍五入到 2 位小数，避免标签出现 14.258935
+            value: yi,
+            itemStyle: { color: blues[i] },
+          }
+          // 前两名用大字号突出，最小的三块缩一号字，保证 10 个名称和数值都完整显示
+          if (yi > 8) item.label = { fontSize: 13, lineHeight: 15, fontWeight: 600 }
+          else if (yi < 1.8) item.label = { fontSize: 9.5, lineHeight: 10, padding: 1 }
+          return item
+        }),
       },
     ],
   }
 }
 
 /* ============================================================
- * 5~7. 劳动力 / 老龄化 / 婴儿占比（通用 Top10 横向条形）
+ * 5. 劳动力人口占比 TOP10 —— 棒棒糖图（细茎 + 发光圆点）
  * ============================================================ */
-function optTopRate(d, key, color, label) {
-  if (!d) return {}
-  const rows = [...d].reverse()
+export function optTopLabor(d) {
+  if (!d || !d.length) return {}
+  const rows = [...d].sort((a, b) => b.laborRate - a.laborRate).slice(0, TOP_N)
+  const values = rows.map((r) => r.laborRate)
+  // 占比集中在 71%~83%，从 0 起画会把所有圆点挤在最右边。
+  // 棒棒糖图是「点位置」编码（不是柱长），轴起点按数据范围收缩并隐藏刻度，
+  // 精确数值看圆点右侧标签和悬浮提示。
+  const axisMin = Math.floor((Math.min(...values) - 8) / 2) * 2
+  const axisMax = Math.ceil((Math.max(...values) + 1) / 2) * 2
+  // 10 行国家名 + 数值标签挤在 115px 高度里必然重叠（行距 11px < 字高）。
+  // 所以拆成左右两栏、每栏 5 行：左栏第 1–5 名，右栏第 6–10 名，行距 22px。
+  // 画布宽 418px（1920 设计稿下固定）：每栏 = 国家名 ~58px + 茎/点 96px + 数值 ~42px。
+  const halves = [
+    { rows: rows.slice(0, 5), left: 64, width: 96 },
+    { rows: rows.slice(5, 10), left: 274, width: 96 },
+  ]
   return {
-    // right 留 64：百分比标签最长 "83.10%"（6 字符）
-    ...cartesianBase({ grid: { top: 8, right: 64, bottom: 8, left: 10 } }),
     tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-      backgroundColor: 'rgba(8, 22, 45, 0.92)',
-      borderColor: 'rgba(77, 163, 255, 0.4)',
-      textStyle: { color: '#c9e4ff', fontSize: 12 },
-      formatter: (p) => `${p[0].name}<br/>${label}：<b>${p[0].value}%</b>`,
+      ...TOOLTIP_BASE,
+      trigger: 'item',
+      formatter: (p) => {
+        const row = rows[p.data && typeof p.data.idx === 'number' ? p.data.idx : p.dataIndex]
+        return row
+          ? `<b style="color:#fff">${row.name}</b><br/>劳动力人口占比：<b style="color:#5fe3ac">${fixed2(row.laborRate)}%</b>`
+          : ''
+      },
     },
-    xAxis: valueAxis({ show: false }),
-    yAxis: categoryAxis(rows.map((r) => r.name), {
-      axisLabel: { color: 'rgba(200,224,255,0.85)', fontSize: 11 },
+    grid: halves.map((h) => ({ left: h.left, width: h.width, top: 2, bottom: 2 })),
+    xAxis: halves.map((_, gi) => ({ type: 'value', gridIndex: gi, min: axisMin, max: axisMax, show: false })),
+    yAxis: halves.map((h, gi) => ({
+      type: 'category',
+      gridIndex: gi,
+      inverse: true,
+      data: h.rows.map((r) => r.name),
       axisLine: { show: false },
+      axisTick: { show: false },
+      // interval: 0 —— 每栏 5 个国家名全部显示
+      axisLabel: { color: 'rgba(210,232,255,0.9)', fontSize: 10.5, lineHeight: 12, interval: 0, margin: 6 },
+    })),
+    series: halves.flatMap((h, gi) => {
+      const idxBase = gi * 5
+      return [
+        {
+          // 细茎：用细圆角「柱子」充当签子（静默，不参与悬浮）
+          type: 'bar',
+          xAxisIndex: gi,
+          yAxisIndex: gi,
+          silent: true,
+          z: 1,
+          barWidth: 2.4,
+          data: h.rows.map((r) => r.laborRate),
+          itemStyle: {
+            color: barGradient(true, 'rgba(69, 224, 164, 0.85)', 'rgba(69, 224, 164, 0.06)'),
+            borderRadius: 1,
+          },
+        },
+        {
+          // 糖球：发光圆点
+          type: 'scatter',
+          xAxisIndex: gi,
+          yAxisIndex: gi,
+          z: 3,
+          symbol: 'circle',
+          symbolSize: 9.5,
+          // idx 记录全局名次（0–9），两栏数据下标各自从 0 开始，tooltip 需按它取行
+          data: h.rows.map((r, i) => ({ name: r.name, value: [r.laborRate, r.name], idx: idxBase + i })),
+          itemStyle: {
+            color: '#45e0a4',
+            borderColor: 'rgba(6, 31, 24, 0.95)',
+            borderWidth: 1.5,
+            shadowBlur: 9,
+            shadowColor: 'rgba(69, 224, 164, 0.85)',
+          },
+          label: {
+            show: true,
+            position: 'right',
+            distance: 6,
+            color: '#8fe6c1',
+            fontSize: 10.5,
+            fontWeight: 600,
+            lineHeight: 12,
+            formatter: (p) => `${fixed2(p.value[0])}%`,
+          },
+        },
+      ]
     }),
+  }
+}
+
+/* ============================================================
+ * 6. 老龄化最严重 TOP10 —— 南丁格尔玫瑰图 + 两列图例
+ * ============================================================ */
+export function optTopAging(d) {
+  if (!d || !d.length) return {}
+  const rows = [...d].sort((a, b) => b.agingRate - a.agingRate).slice(0, TOP_N)
+  // 金 → 橙 → 橙红，呼应原来老龄化图的橙色强调色
+  const warm = [
+    '#ffd166', '#ffc15c', '#ffb24f', '#ffa244', '#ff923c',
+    '#fb8136', '#f57131', '#ec632c', '#e25628', '#d64b24',
+  ]
+  const rateOf = Object.fromEntries(rows.map((r) => [r.name, r.agingRate]))
+  const legendBase = {
+    orient: 'vertical',
+    top: 'center',
+    itemWidth: 8,
+    itemHeight: 8,
+    itemGap: 6,
+    icon: 'circle',
+    textStyle: {
+      fontSize: 10.5,
+      rich: {
+        n: { color: 'rgba(214, 232, 255, 0.86)', fontSize: 10.5 },
+        v: { color: '#ffc078', fontSize: 10.5, fontWeight: 600 },
+      },
+    },
+    formatter: (name) => `{n|${name}}  {v|${fixed2(rateOf[name])}%}`,
+  }
+  return {
+    tooltip: {
+      ...TOOLTIP_BASE,
+      trigger: 'item',
+      formatter: (p) => `<b style="color:#fff">${p.name}</b><br/>65 岁以上人口占比：<b style="color:#ffb347">${fixed2(p.value)}%</b>`,
+    },
+    // 两列图例（每列 5 个国家）：比把 10 个标签绕花瓣外圈排更整齐，也不会被短画布裁掉
+    legend: [
+      { ...legendBase, left: '41%', data: rows.slice(0, 5).map((r) => r.name) },
+      { ...legendBase, left: '69%', data: rows.slice(5).map((r) => r.name) },
+    ],
     series: [
       {
-        type: 'bar',
-        data: rows.map((r) => r[key]),
-        barWidth: '55%',
-        itemStyle: { color: barGradient(true, color, 'rgba(26,77,143,0.3)'), borderRadius: [0, 3, 3, 0] },
-        // 统一 2 位小数，避免 "7.46%" 与 "7.461%" 混排
-        label: { show: true, position: 'right', color: '#8fc7ff', fontSize: 11, formatter: (p) => `${Number(p.value).toFixed(2)}%` },
+        type: 'pie',
+        roseType: 'radius',
+        center: ['19%', '52%'],
+        radius: ['16%', '90%'],
+        startAngle: 90,
+        avoidLabelOverlap: true,
+        itemStyle: {
+          borderColor: 'rgba(6, 20, 40, 0.95)',
+          borderWidth: 1.5,
+          borderRadius: 3,
+        },
+        label: { show: false },
+        labelLine: { show: false },
+        emphasis: {
+          scale: true,
+          scaleSize: 4,
+          itemStyle: { shadowBlur: 14, shadowColor: 'rgba(255, 159, 67, 0.6)' },
+        },
+        data: rows.map((r, i) => ({
+          name: r.name,
+          value: r.agingRate,
+          itemStyle: { color: warm[i] },
+        })),
       },
     ],
   }
 }
 
-export const optTopLabor = (d) => optTopRate(d, 'laborRate', '#3ba272', '劳动力占比')
-export const optTopAging = (d) => optTopRate(d, 'agingRate', '#ff9f43', '老龄化率')
-export const optTopBaby = (d) => optTopRate(d, 'babyRate', '#ff6b6b', '1 岁以下占比')
+/* ============================================================
+ * 7. 1 岁以下孩子占比 TOP10 —— 2×5 热力格子（颜色越亮占比越高）
+ * ============================================================ */
+export function optTopBaby(d) {
+  if (!d || !d.length) return {}
+  const rows = [...d].sort((a, b) => b.babyRate - a.babyRate).slice(0, TOP_N)
+  // 个别国家全名太长，格子内放不下；用通用简称显示，悬浮提示仍给全名
+  const shortName = { 刚果民主共和国: '刚果（金）', 坦桑尼亚联合共和国: '坦桑尼亚', 中非共和国: '中非' }
+  const COLS = 5
+  const values = rows.map((r) => r.babyRate)
+  return {
+    tooltip: {
+      ...TOOLTIP_BASE,
+      trigger: 'item',
+      formatter: (p) => {
+        const row = rows[p.dataIndex]
+        return row
+          ? `<b style="color:#fff">${row.name}</b><br/>1 岁以下孩子占比：<b style="color:#ff9e8a">${fixed2(row.babyRate)}%</b>`
+          : ''
+      },
+    },
+    grid: { left: 0, right: 0, top: 0, bottom: 0 },
+    xAxis: { type: 'category', data: Array.from({ length: COLS }, (_, i) => i), show: false },
+    yAxis: { type: 'category', data: [0, 1], show: false, inverse: true },
+    visualMap: {
+      show: false,
+      min: Math.min(...values),
+      max: Math.max(...values),
+      dimension: 2,
+      inRange: { color: ['#3a2a58', '#62345c', '#93405a', '#c25253', '#f07d55'] },
+    },
+    series: [
+      {
+        type: 'heatmap',
+        data: rows.map((r, i) => ({
+          name: r.name,
+          value: [i % COLS, Math.floor(i / COLS), r.babyRate],
+        })),
+        label: {
+          show: true,
+          formatter: (p) => {
+            const row = rows[p.dataIndex]
+            return `{n|${shortName[row.name] || row.name}}\n{v|${fixed2(row.babyRate)}%}`
+          },
+          rich: {
+            n: {
+              color: '#f6edf3', fontSize: 11, lineHeight: 16, fontWeight: 500,
+              textShadowColor: 'rgba(18, 8, 22, 0.5)', textShadowBlur: 3,
+            },
+            v: {
+              color: '#fff6e6', fontSize: 14, fontWeight: 700, lineHeight: 18,
+              textShadowColor: 'rgba(18, 8, 22, 0.45)', textShadowBlur: 3,
+            },
+          },
+        },
+        itemStyle: { borderColor: 'rgba(6, 16, 34, 0.95)', borderWidth: 3, borderRadius: 5 },
+        emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(255, 160, 120, 0.55)' } },
+      },
+    ],
+  }
+}
 
 /* ============================================================
- * 5b. 人口结构占比（可切换：劳动力 / 老龄化 / 婴儿）
- *     d 为后端 /api/top/structure 返回的 data，形如
- *     { labor: [...], aging: [...], baby: [...] }
- *     由 tabKey 决定当前显示哪一组。
+ * 聚合接口适配：/api/top/structure 一次返回三组数据，
+ * 按 tabKey 分派到各自的新版多元图表。
+ * （最终大屏右栏同时展示三张图；此适配保留给卡片标签切换场景。）
  * ============================================================ */
-const STRUCTURE_TABS = {
-  labor: { key: 'laborRate', color: '#3ba272', label: '劳动力占比' },
-  aging: { key: 'agingRate', color: '#ff9f43', label: '老龄化率' },
-  baby: { key: 'babyRate', color: '#ff6b6b', label: '1 岁以下占比' },
+const STRUCTURE_BUILDERS = {
+  labor: optTopLabor,
+  aging: optTopAging,
+  baby: optTopBaby,
 }
 
 export function optStructure(d, tabKey = 'labor') {
   if (!d) return {}
-  const conf = STRUCTURE_TABS[tabKey] || STRUCTURE_TABS.labor
-  return optTopRate(d[tabKey], conf.key, conf.color, conf.label)
+  const build = STRUCTURE_BUILDERS[tabKey] || STRUCTURE_BUILDERS.labor
+  return build(d[tabKey])
 }
 
 /* ============================================================

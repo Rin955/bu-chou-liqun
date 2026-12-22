@@ -28,6 +28,21 @@ import * as echarts from 'echarts'
 let seq = 0
 
 /**
+ * 深拷贝 option，同时剥掉 Vue 的响应式 Proxy：
+ * ECharts 内部递归遍历这类 Proxy 会直接 "Maximum call stack size exceeded"。
+ * 不用 JSON.stringify 往返，是因为它会把 formatter / 回调函数整个丢掉，
+ * 导致标签格式化和 tooltip 的 formatter 全部失效。
+ */
+function plainClone(value) {
+  if (value === null || typeof value !== 'object') return value
+  const raw = toRaw(value)
+  if (Array.isArray(raw)) return raw.map(plainClone)
+  const out = {}
+  for (const key of Object.keys(raw)) out[key] = plainClone(raw[key])
+  return out
+}
+
+/**
  * ECharts 通用容器组件
  * ---------------------
  * 用 defineComponent + setup()（非 <script setup>），避免编译产物把
@@ -44,7 +59,7 @@ export default defineComponent({
     error: { type: String, default: '' },
     mapName: { type: String, default: 'world' },
     mapData: { type: Object, default: null },
-    // 可切换标签：[{ key, label, color }]
+    // 可切换标签：[{ key, label, color }]（保留的通用容器能力）
     tabs: { type: Array, default: null },
     activeTab: { type: String, default: '' },
   },
@@ -74,10 +89,8 @@ export default defineComponent({
         }
       }
       try {
-        // ⚠️ 必须剥离 Vue 的响应式 Proxy：
-        // option 来自 computed，是深层的 reactive 对象，ECharts 内部递归遍历
-        // 这类 Proxy 会直接 "Maximum call stack size exceeded"，画不出 canvas。
-        chart.value.setOption(toRaw(JSON.parse(JSON.stringify(props.option || {}))), true)
+        // ⚠️ 剥离 Vue 的响应式 Proxy（保留函数），否则 ECharts 遍历 Proxy 时栈溢出
+        chart.value.setOption(plainClone(props.option || {}), true)
       } catch (e) {
         ;(window.__drawErr = window.__drawErr || []).push(props.title + ' :: ' + e.message)
         console.error('[ChartBox] setOption 失败', props.title, e)
